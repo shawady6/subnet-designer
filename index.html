@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Subnet Designer — Dark Pro (Bitmap + Borrowed Gradient)</title>
+<style>
+  :root{
+    --bg:#0b1220; --card:#0f1724; --muted:#9aa4b2; --accent:#60a5fa;
+    --glass: rgba(255,255,255,0.03); --radius:12px;
+  }
+  * { box-sizing: border-box; }
+  body{
+    margin:0; font-family: Inter, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    background: radial-gradient(1200px 400px at 10% 10%, #07102a 0%, var(--bg) 25%, #06101e 100%);
+    color:#e6eef8; padding:28px;
+  }
+  .container{ max-width:1100px; margin:0 auto; }
+  header{ display:flex; align-items:center; gap:14px; margin-bottom:18px; }
+  header h1{ margin:0; font-size:20px; letter-spacing:0.2px; }
+  .subtitle{ color:var(--muted); font-size:13px; }
+
+  .card{ background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent); border-radius:var(--radius);
+         padding:16px; box-shadow: 0 6px 30px rgba(2,6,23,0.6); border:1px solid rgba(255,255,255,0.03); }
+
+  .controls{ display:flex; gap:12px; flex-wrap:wrap; margin-bottom:12px; align-items:end; }
+  .col{ min-width:220px; flex:1; }
+  label{ display:block; font-size:13px; color:var(--muted); margin-bottom:6px; }
+  input[type="text"], input[type="number"]{
+    width:100%; padding:10px 12px; border-radius:8px; border:1px solid rgba(255,255,255,0.04);
+    background: rgba(255,255,255,0.02); color:inherit; outline:none;
+  }
+  .button-row{ display:flex; gap:8px; align-items:center; }
+  .btn{
+    padding:10px 14px; border-radius:10px; cursor:pointer; user-select:none;
+    border:1px solid rgba(255,255,255,0.03); background:transparent; color:var(--muted);
+    transition: transform .12s, box-shadow .12s;
+  }
+  .btn:hover{ transform: translateY(-3px); box-shadow: 0 8px 30px rgba(2,6,23,0.6); }
+  .btn.active{ background: linear-gradient(90deg, rgba(255,255,255,0.03), rgba(96,165,250,0.06));
+               color:#e6f0ff; border-color: rgba(96,165,250,0.18); box-shadow: 0 6px 18px rgba(96,165,250,0.06); }
+
+  .color-box{ display:flex; gap:8px; align-items:center; }
+  .color-preview{
+    width:36px; height:28px; border-radius:6px; border:1px solid rgba(255,255,255,0.06); cursor:pointer;
+  }
+  .small{ font-size:13px; color:var(--muted); }
+
+  .actions{ display:flex; gap:8px; align-items:center; }
+  .primary{ background:linear-gradient(90deg,var(--accent), #3b82f6); color:#07102a; padding:10px 14px; border-radius:10px; border:none; cursor:pointer; font-weight:700; }
+  .primary:hover{ transform: translateY(-3px); }
+
+  .layout{ display:grid; grid-template-columns: 1fr 420px; gap:16px; margin-top:16px; }
+  @media(max-width:980px){ .layout{ grid-template-columns: 1fr; } }
+
+  /* results grid */
+  .results-grid{ display:grid; grid-template-columns: repeat(auto-fit,minmax(220px,1fr)); gap:12px; margin-bottom:12px; }
+  .result-tile{ background: rgba(255,255,255,0.02); padding:12px; border-radius:10px; border:1px solid rgba(255,255,255,0.03); }
+  .result-tile h4{ margin:0 0 6px 0; color:#cfe4ff; font-size:13px; }
+  .field{ font-weight:700; font-size:14px; }
+
+  /* BIT MAP */
+  .bitmap-card{ padding:12px; border-radius:10px; background: linear-gradient(180deg, rgba(255,255,255,0.012), rgba(255,255,255,0.02)); border:1px solid rgba(255,255,255,0.03); }
+  .bitmap-title{ display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; }
+  .octets{ display:flex; gap:12px; flex-wrap:wrap; }
+  .octet{ display:flex; flex-direction:column; gap:8px; align-items:center; min-width:188px; }
+  .bits{ display:flex; gap:6px; }
+  .bit{
+    width:26px; height:26px; border-radius:6px; display:flex; align-items:center; justify-content:center;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:12px; color:rgba(2,6,23,0.9);
+    cursor:pointer; transition: transform .12s, box-shadow .12s, opacity .12s;
+    border:1px solid rgba(255,255,255,0.03);
+    background: rgba(255,255,255,0.02);
+  }
+  .bit:hover{ transform: translateY(-6px); box-shadow: 0 12px 30px rgba(2,6,23,0.6); opacity:1; }
+
+  .bit.network{ box-shadow: 0 6px 18px rgba(0,0,0,0.4) inset; color:white; }
+  .bit.host{ color:#bcd2ff; background: rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.03); }
+  .bit.borrowed{ color:#0b1220; }
+
+  .octet-label{ font-size:13px; color:var(--muted); }
+  .octet-footer{ font-size:13px; color:var(--muted); margin-top:6px; }
+
+  /* tooltip */
+  .tooltip{
+    position:fixed; z-index:9999; background:#07102a; color:#dbeafe; padding:8px 10px; border-radius:8px; font-size:13px;
+    border:1px solid rgba(96,165,250,0.12); box-shadow:0 12px 40px rgba(2,6,23,0.6); pointer-events:none; opacity:0; transform:translateY(-6px);
+    transition: opacity .12s, transform .12s;
+  }
+  .tooltip.show{ opacity:1; transform:translateY(0); }
+
+  .binary-pre{ background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+               padding:10px; border-radius:8px; font-family: ui-monospace, monospace; font-size:12px; color:#cfe4ff; border:1px solid rgba(255,255,255,0.03); }
+
+  .note{ color:var(--muted); font-size:13px; margin-top:8px; }
+  .pulse { animation: pulse .9s ease; }
+  @keyframes pulse { 0%{ transform: scale(1); } 50%{ transform: scale(1.06); } 100%{ transform: scale(1); } }
+</style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Subnet Designer — Dark Pro</h1>
+        <div class="subtitle">Interactive 32-bit map • borrowed-bits gradient • click any bit for details</div>
+      </div>
+    </header>
+
+    <div class="card">
+      <div class="controls">
+        <div class="col">
+          <label>IP / Network</label>
+          <input id="inputNetwork" placeholder="e.g. 192.168.1.0 or 192.168.1.130/26" type="text" />
+          <div class="small" style="margin-top:6px">If you provide a base network (e.g. 192.168.1.0/24) and choose a tighter CIDR, borrowed bits will show.</div>
+        </div>
+
+        <div style="min-width:240px">
+          <label>Mode</label>
+          <div style="display:flex; gap:8px;">
+            <div id="btnMask" class="btn active">Specify Mask / CIDR</div>
+            <div id="btnHosts" class="btn">Specify Needed Hosts</div>
+          </div>
+        </div>
+
+        <div class="col" id="maskCol">
+          <label>Mask or CIDR</label>
+          <input id="maskInput" placeholder="/26 or 255.255.255.192" type="text" />
+        </div>
+
+        <div class="col" id="hostsCol" style="display:none">
+          <label>Needed usable hosts</label>
+          <input id="hostsInput" placeholder="e.g. 50" type="number" min="1" />
+        </div>
+
+        <div style="min-width:210px;">
+          <label>Colors (click to pick)</label>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <div class="color-box">
+              <div style="font-size:13px; color:var(--muted); margin-right:6px">Network</div>
+              <div id="networkPreview" class="color-preview" title="Network color"></div>
+              <input id="networkColor" type="color" style="display:none" value="#2b9cff">
+            </div>
+
+            <div class="color-box">
+              <div style="font-size:13px; color:var(--muted); margin-right:6px">Host</div>
+              <div id="hostPreview" class="color-preview" title="Host color"></div>
+              <input id="hostColor" type="color" style="display:none" value="#243447">
+            </div>
+          </div>
+          <div class="small" style="margin-top:6px">Borrowed bits will gradient between Network → Host.</div>
+        </div>
+
+        <div style="display:flex; align-items:flex-end;">
+          <div class="actions">
+            <button class="primary" id="calcBtn">Calculate</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="layout" style="margin-top:6px;">
+        <div>
+          <div id="resultsWrap" class="card" style="padding:12px; margin-bottom:12px;">
+            <div class="results-grid" id="resultsGrid"></div>
+            <div class="note">Tip: Provide base network with prefix (e.g. 10.0.0.0/24) to split into smaller subnets and visualize borrowed bits.</div>
+          </div>
+
+          <div class="card bitmap-card">
+            <div class="bitmap-title">
+              <div>
+                <strong>Visual Bit Map (click a bit)</strong>
+                <div class="small">MSB → LSB (left → right). Network bits colored, host bits tinted.</div>
+              </div>
+              <div>
+                <button class="btn" id="resetBtn">Reset Selection</button>
+              </div>
+            </div>
+
+            <div id="bitmap" class="octets"></div>
+
+            <div style="margin-top:12px;">
+              <div class="small">Binary snapshot:</div>
+              <pre id="binaryView" class="binary-pre"></pre>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card" style="padding:12px;">
+            <h4 style="margin-top:0">Summary</h4>
+            <div id="summaryArea">
+              <div class="small">No result yet — enter input and press Calculate.</div>
+            </div>
+            <div style="margin-top:10px;">
+              <button class="btn" id="copySummary">Copy Summary</button>
+            </div>
+          </div>
+
+          <div style="height:12px"></div>
+          <div class="card" style="padding:12px;">
+            <h4 style="margin-top:0">Controls</h4>
+            <div class="small">Click any bit to see info. Pick network/host colors using the color squares. The borrowed bits appear only when you split a base network to a tighter CIDR.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="tooltip" class="tooltip"></div>
+  </div>
+
+<script>
+/* Utilities */
+function ipToInt(ip){
+  const parts = ip.trim().split('.');
+  if(parts.length !== 4) throw new Error('Invalid IP format');
+  let n = 0;
+  for(let i=0;i<4;i++){
+    const v = Number(parts[i]);
+    if(isNaN(v) || v < 0 || v > 255) throw new Error('Invalid IP octet');
+    n = (n << 8) + v;
+  }
+  return n >>> 0;
+}
+function intToIp(int){ int = int >>> 0; return [(int>>>24)&255, (int>>>16)&255, (int>>>8)&255, int&255].join('.'); }
+function cidrToMaskInt(c){ return c===0?0:((~0 << (32 - c))>>>0); }
+function maskStrToCidr(s){
+  s = s.trim();
+  if(s.startsWith('/')) return parseInt(s.slice(1));
+  const parts = s.split('.');
+  if(parts.length !== 4) throw new Error('Invalid mask');
+  let ones = 0;
+  for(const p of parts){ const v = Number(p); if(isNaN(v)) throw new Error('Invalid mask'); ones += v.toString(2).replace(/0/g,'').length; }
+  return ones;
+}
+function calcNetworkInfo(baseIpInt, cidr){
+  const maskInt = cidrToMaskInt(cidr);
+  const net = baseIpInt & maskInt;
+  const broadcast = net | (~maskInt >>> 0);
+  const total = (cidr===32)?1:(cidr===31)?2:Math.pow(2,32-cidr);
+  const usable = (cidr>=31)?(cidr===31?2:1):Math.max(0,total-2);
+  const first = (total===1)?net:(cidr===32?net:net+1);
+  const last = (cidr>=31)?broadcast:broadcast-1;
+  return { cidr, mask:intToIp(maskInt), network:intToIp(net), broadcast:intToIp(broadcast), first:intToIp(first), last:intToIp(last), total, usable, netInt: net };
+}
+
+/* DOM refs */
+const btnMask = document.getElementById('btnMask'), btnHosts = document.getElementById('btnHosts');
+const maskCol = document.getElementById('maskCol'), hostsCol = document.getElementById('hostsCol');
+const calcBtn = document.getElementById('calcBtn'), resetBtn = document.getElementById('resetBtn');
+const inputNetwork = document.getElementById('inputNetwork'), maskInput = document.getElementById('maskInput'), hostsInput = document.getElementById('hostsInput');
+const resultsGrid = document.getElementById('resultsGrid'), summaryArea = document.getElementById('summaryArea');
+const bitmap = document.getElementById('bitmap'), binaryView = document.getElementById('binaryView');
+const tooltip = document.getElementById('tooltip');
+const networkPreview = document.getElementById('networkPreview'), hostPreview = document.getElementById('hostPreview');
+const networkColor = document.getElementById('networkColor'), hostColor = document.getElementById('hostColor');
+const copySummary = document.getElementById('copySummary');
+
+let mode = 'mask'; // 'mask' or 'hosts'
+btnMask.addEventListener('click', ()=>{ mode='mask'; btnMask.classList.add('active'); btnHosts.classList.remove('active'); maskCol.style.display='block'; hostsCol.style.display='none'; });
+btnHosts.addEventListener('click', ()=>{ mode='hosts'; btnHosts.classList.add('active'); btnMask.classList.remove('active'); maskCol.style.display='none'; hostsCol.style.display='block'; });
+
+/* color pickers */
+function updatePreviews(){
+  networkPreview.style.background = networkColor.value;
+  hostPreview.style.background = hostColor.value;
+}
+networkPreview.addEventListener('click', ()=> networkColor.click());
+hostPreview.addEventListener('click', ()=> hostColor.click());
+networkColor.addEventListener('input', updatePreviews);
+hostColor.addEventListener('input', updatePreviews);
+updatePreviews();
+
+/* calc flow */
+calcBtn.addEventListener('click', onCalculate);
+resetBtn.addEventListener('click', resetSelection);
+copySummary.addEventListener('click', ()=> {
+  const txt = summaryArea.innerText || 'No summary';
+  navigator.clipboard.writeText(txt).then(()=> { copySummary.innerText = 'Copied ✓'; setTimeout(()=> copySummary.innerText = 'Copy Summary',1100); });
+});
+
+function onCalculate(){
+  try {
+    const input = inputNetwork.value.trim();
+    if(!input) return alert('Please enter an IP or network (e.g. 192.168.1.0/24).');
+
+    let baseIpInt = null, baseCidr = null;
+    if(input.includes('/')){ const [ip, p] = input.split('/'); baseIpInt = ipToInt(ip); baseCidr = parseInt(p); if(isNaN(baseCidr)) throw 'Invalid prefix'; }
+    else { baseIpInt = ipToInt(input); baseCidr = null; }
+
+    // determine target CIDR
+    let targetCidr;
+    if(mode === 'mask'){
+      const maskVal = maskInput.value.trim();
+      if(!maskVal) return alert('Enter a mask or /CIDR.');
+      targetCidr = maskStrToCidr(maskVal);
+    } else {
+      const need = Number(hostsInput.value);
+      if(!need || isNaN(need) || need < 1) return alert('Enter a valid count of needed hosts.');
+      let prefix = 32;
+      while(prefix >= 0){
+        const total = (prefix===32)?1:(prefix===31)?2:Math.pow(2,32-prefix);
+        const usable = (prefix>=31)?(prefix===31?2:1):Math.max(0,total-2);
+        if(usable >= need) break;
+        prefix--;
+      }
+      if(prefix < 0) return alert('Needed hosts too large for IPv4.');
+      targetCidr = prefix;
+    }
+
+    // build display list
+    const list = [];
+    if(baseCidr !== null){
+      if(targetCidr < baseCidr) return alert('Target CIDR must be >= base network prefix when splitting.');
+      const baseNet = calcNetworkInfo(baseIpInt, baseCidr);
+      const subnetCount = Math.pow(2, targetCidr - baseCidr);
+      const subnetSize = Math.pow(2, 32 - targetCidr);
+      for(let i=0;i<subnetCount;i++){
+        const netInt = (baseNet.netInt + i * subnetSize) >>> 0;
+        list.push(calcNetworkInfo(netInt, targetCidr));
+      }
+    } else {
+      list.push(calcNetworkInfo(baseIpInt, targetCidr));
+    }
+
+    renderResults(list, baseCidr, targetCidr);
+
+  } catch(err) {
+    alert('Error: ' + (err.message || err));
+    console.error(err);
+  }
+}
+
+/* render results & bitmap */
+let lastRendered = null; // store main info
+function renderResults(list, baseCidr, targetCidr){
+  resultsGrid.innerHTML = '';
+  list.forEach((info, idx)=>{
+    const div = document.createElement('div'); div.className='result-tile';
+    div.innerHTML = `<h4>Subnet ${list.length>1? (idx+1) + ' / ' + list.length : 'Result'}</h4>
+      <div> <div class="small">Network</div><div class="field">${info.network}/${info.cidr}</div></div>
+      <div style="margin-top:8px;"><div class="small">Mask</div><div class="field">${info.mask}</div></div>
+      <div style="margin-top:8px;"><div class="small">First</div><div class="field">${info.first}</div></div>
+      <div style="margin-top:8px;"><div class="small">Last</div><div class="field">${info.last}</div></div>
+      <div style="margin-top:8px;"><div class="small">Broadcast</div><div class="field">${info.broadcast}</div></div>
+      <div style="margin-top:8px;"><div class="small">Total / Usable</div><div class="field">${info.total} / ${info.usable}</div></div>
+    `;
+    resultsGrid.appendChild(div);
+  });
+
+  // summary
+  const main = list[0];
+  lastRendered = { main, baseCidr, targetCidr, list };
+  summaryArea.innerHTML = `
+    <div class="small">Calculated at ${new Date().toLocaleString()}</div>
+    <div style="margin-top:8px;"><strong>${main.network}/${main.cidr}</strong></div>
+    <div class="small">Mask: ${main.mask} • Broadcast: ${main.broadcast}</div>
+    <div style="margin-top:8px;" class="small">Total: ${main.total} • Usable: ${main.usable}</div>
+  `;
+
+  // build binary snapshot
+  binaryView.innerText = buildBinaryView(main);
+
+  // render bitmap
+  buildBitmap(main, baseCidr, targetCidr);
+}
+
+/* build binary text */
+function buildBinaryView(info){
+  const lines = [
+    `Network:   ${info.network}/${info.cidr}`,
+    `Mask:      ${info.mask}`,
+    `Broadcast: ${info.broadcast}`,
+    ``,
+    `Octets (binary):`,
+    octetBinaryLine(info.network),
+    octetBinaryLine(info.mask),
+    octetBinaryLine(info.broadcast),
+  ];
+  return lines.join('\n');
+}
+function octetBinaryLine(ipStr){ return ipStr.split('.').map(p=>Number(p).toString(2).padStart(8,'0')).join(' '); }
+
+/* bitmap renderer with borrowed gradient & click handlers */
+function buildBitmap(info, baseCidr, targetCidr){
+  bitmap.innerHTML = '';
+  const netParts = info.network.split('.').map(Number);
+  const netCidr = info.cidr;
+  // borrowed bits: if baseCidr defined and targetCidr > baseCidr, borrowed are indices baseCidr..targetCidr-1
+  const borrowedStart = (baseCidr!=null && targetCidr>baseCidr) ? baseCidr : -1;
+  const borrowedEnd = (baseCidr!=null && targetCidr>baseCidr) ? targetCidr-1 : -1;
+  // colors
+  const nc = networkColor.value, hc = hostColor.value;
+
+  // helper to compute gradient color per borrowed bit index
+  function lerpColor(a, b, t){
+    // a,b hex like #rrggbb
+    const pa = a.match(/.{1,2}/g).slice(1).map(x=>parseInt(x,16));
+    const pb = b.match(/.{1,2}/g).slice(1).map(x=>parseInt(x,16));
+    const pr = pa.map((v,i)=> Math.round(v + (pb[i]-v)*t).toString(16).padStart(2,'0'));
+    return '#' + pr.join('');
+  }
+
+  for(let oct=0; oct<4; oct++){
+    const octDiv = document.createElement('div'); octDiv.className='octet';
+    const label = document.createElement('div'); label.className='octet-label'; label.innerText = `Octet ${oct+1}`;
+    octDiv.appendChild(label);
+    const bitsDiv = document.createElement('div'); bitsDiv.className='bits';
+
+    for(let b=0;b<8;b++){
+      const globalIndex = oct*8 + b; // 0..31 (MSB first)
+      const bitVal = ((netParts[oct] >> (7 - b)) & 1);
+      const el = document.createElement('div'); el.className='bit';
+      // classify
+      let cls = 'host';
+      if(globalIndex < netCidr) cls = 'network';
+      // borrowed?
+      let isBorrowed = false;
+      if(borrowedStart >=0 && globalIndex >= borrowedStart && globalIndex <= borrowedEnd) {
+        isBorrowed = true;
+      }
+      // apply styles
+      if(cls === 'network'){
+        el.classList.add('network');
+        el.style.background = nc;
+        el.style.color = '#fff';
+      } else {
+        el.classList.add('host');
+        el.style.background = hostColor.value;
+        el.style.color = '#dbeafe';
+      }
+      if(isBorrowed){
+        // compute relative position between borrowedStart..borrowedEnd
+        const t = (borrowedEnd === borrowedStart) ? 1 : ( (globalIndex - borrowedStart) / (borrowedEnd - borrowedStart) );
+        const grad = lerpColor(nc, hostColor.value, t);
+        el.classList.add('borrowed');
+        el.style.background = grad;
+        // borrowed bits we want dark text for contrast if color light
+        // leave color as black-ish if background is light
+        el.style.color = getContrastYIQ(grad) === 'dark' ? '#07102a' : '#fff';
+      }
+      el.innerText = bitVal;
+      // store metadata
+      el.dataset.bitIndex = globalIndex + 1;
+      el.dataset.bitValue = bitVal;
+      el.dataset.isNetwork = (globalIndex < netCidr);
+      el.dataset.isBorrowed = isBorrowed;
+      // click handler
+      el.addEventListener('click', (ev)=>{
+        showTooltipForBit(ev.currentTarget, info, baseCidr, targetCidr);
+        // simple pulse
+        ev.currentTarget.classList.remove('pulse');
+        void ev.currentTarget.offsetWidth; // reflow
+        ev.currentTarget.classList.add('pulse');
+      });
+      bitsDiv.appendChild(el);
+    }
+
+    // octet footer with decimal value
+    const footer = document.createElement('div'); footer.className='octet-footer'; footer.innerText = netParts[oct];
+    octDiv.appendChild(bitsDiv);
+    octDiv.appendChild(footer);
+    bitmap.appendChild(octDiv);
+  }
+}
+
+/* tooltip content & positioning */
+function showTooltipForBit(el, info, baseCidr, targetCidr){
+  const bitIndex = Number(el.dataset.bitIndex);
+  const bitValue = el.dataset.bitValue;
+  const isNetwork = (el.dataset.isNetwork === 'true');
+  const isBorrowed = (el.dataset.isBorrowed === 'true');
+
+  const lines = [];
+  lines.push(`Bit #${bitIndex} — value: ${bitValue}`);
+  if(isBorrowed) lines.push('Type: Borrowed bit');
+  else lines.push(`Type: ${isNetwork ? 'Network bit' : 'Host bit'}`);
+
+  if(baseCidr != null && targetCidr != null){
+    lines.push(`Base mask: ${baseCidr} • Target mask: ${targetCidr}`);
+  }
+  tooltip.innerHTML = lines.map(l=>`<div>${l}</div>`).join('');
+  // position near element
+  const rect = el.getBoundingClientRect();
+  const tw = tooltip.offsetWidth, th = tooltip.offsetHeight;
+  let left = rect.left + rect.width/2 - 10;
+  let top = rect.top - th - 12;
+  if(top < 8) top = rect.bottom + 12;
+  tooltip.style.left = left + 'px';
+  tooltip.style.top = top + 'px';
+  tooltip.classList.add('show');
+  // hide after 3s
+  clearTimeout(window._ttHide);
+  window._ttHide = setTimeout(()=> tooltip.classList.remove('show'), 4000);
+}
+
+/* helper: contrast check for text color */
+function getContrastYIQ(hexcolor){
+  const c = hexcolor.replace('#','');
+  const r = parseInt(c.substr(0,2),16), g = parseInt(c.substr(2,2),16), b = parseInt(c.substr(4,2),16);
+  const yiq = ((r*299)+(g*587)+(b*114))/1000;
+  return (yiq >= 128) ? 'dark' : 'light';
+}
+
+/* reset selection */
+function resetSelection(){ tooltip.classList.remove('show'); }
+
+/* close tooltip on click outside */
+document.addEventListener('click', (e)=> {
+  if(!e.target.classList.contains('bit')) tooltip.classList.remove('show');
+});
+
+/* initialize with example */
+inputNetwork.value = '192.168.1.0/24';
+maskInput.value = '/26';
+onCalculate();
+
+</script>
+</body>
+</html>
